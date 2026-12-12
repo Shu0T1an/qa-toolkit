@@ -1,4 +1,10 @@
 node_modules/
-dist/
 test-results/
 playwright-report/
+blob-report/
+smoke-results/
+smoke/windows/artifacts/
+*.log
+*.tmp
+.DS_Store
+Thumbs.db

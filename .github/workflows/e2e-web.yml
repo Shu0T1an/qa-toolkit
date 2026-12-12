@@ -1,0 +1,106 @@
+name: E2E Web
+
+# Reusable Playwright workflow: headless Chromium, traces uploaded on failure.
+#
+# Caller example:
+#   jobs:
+#     e2e:
+#       uses: Shu0T1an/qa-toolkit/.github/workflows/e2e-web.yml@v1
+#       with:
+#         playwright-config: playwright.config.ts
+#         test-command: npx playwright test
+
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        description: Node.js version used to install dependencies and run Playwright.
+        required: false
+        type: string
+        default: '20'
+      playwright-config:
+        description: >-
+          Playwright config path. Appended to the test command as --config when
+          the command runs `playwright` and does not already pass --config.
+        required: false
+        type: string
+        default: playwright.config.ts
+      install-command:
+        description: Command that installs dependencies (npm ci, pnpm install, ...).
+        required: false
+        type: string
+        default: npm ci
+      test-command:
+        description: Command that runs the Playwright tests.
+        required: false
+        type: string
+        default: npx playwright test
+      working-directory:
+        description: Directory that contains the project.
+        required: false
+        type: string
+        default: '.'
+      artifact-name:
+        description: Name of the uploaded results artifact.
+        required: false
+        type: string
+        default: playwright-results
+      artifact-retention-days:
+        description: Retention for the uploaded artifact.
+        required: false
+        type: number
+        default: 7
+
+permissions:
+  contents: read
+
+jobs:
+  e2e-web:
+    name: Playwright (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: Install dependencies
+        shell: bash
+        run: ${{ inputs.install-command }}
+
+      - name: Install Chromium
+        shell: bash
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright
+        shell: bash
+        env:
+          CI: 'true'
+        run: |
+          set -euo pipefail
+          test_command='${{ inputs.test-command }}'
+          playwright_config='${{ inputs.playwright-config }}'
+          if [[ -n "$playwright_config" && "$test_command" == *playwright* && "$test_command" != *--config* ]]; then
+            test_command="$test_command --config \"$playwright_config\""
+          fi
+          echo "+ $test_command"
+          bash -c "$test_command"
+
+      - name: Upload traces and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: |
+            ${{ inputs.working-directory }}/test-results
+            ${{ inputs.working-directory }}/playwright-report
+          if-no-files-found: ignore
+          retention-days: ${{ inputs.artifact-retention-days }}

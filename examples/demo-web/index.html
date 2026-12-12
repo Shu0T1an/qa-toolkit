@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>qa-toolkit demo</title>
+    <style>
+      :root {
+        --demo-accent: #0f766e;
+        --demo-bg: #f8fafc;
+        --demo-fg: #0f172a;
+        --demo-border: #cbd5e1;
+        color-scheme: light;
+      }
+
+      :root[data-theme='dark'] {
+        --demo-accent: #5eead4;
+        --demo-bg: #0b1220;
+        --demo-fg: #e2e8f0;
+        --demo-border: #334155;
+        color-scheme: dark;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--demo-bg);
+        color: var(--demo-fg);
+        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+        display: grid;
+        place-items: center;
+      }
+
+      main {
+        width: min(480px, 90vw);
+        display: grid;
+        gap: 1rem;
+      }
+
+      h1 {
+        margin: 0;
+        color: var(--demo-accent);
+        font-size: 1.5rem;
+      }
+
+      label {
+        display: grid;
+        gap: 0.35rem;
+        font-size: 0.9rem;
+      }
+
+      input,
+      button {
+        font: inherit;
+        padding: 0.45rem 0.6rem;
+        border: 1px solid var(--demo-border);
+        border-radius: 0.4rem;
+      }
+
+      button {
+        cursor: pointer;
+        background: transparent;
+        color: inherit;
+      }
+
+      button:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--demo-accent);
+        outline-offset: 2px;
+      }
+
+      #toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+
+      [role='status'],
+      [role='alert'] {
+        min-height: 1.4rem;
+        margin: 0;
+      }
+
+      [role='alert'] {
+        color: #dc2626;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "@tauri-apps/api/core": "/vendor/@tauri-apps/api/core.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <main>
+      <h1>qa-toolkit demo</h1>
+      <p data-testid="tauri-badge" role="status">detecting…</p>
+      <label for="name">
+        Name
+        <input id="name" data-testid="name-input" value="Ada" autocomplete="off" />
+      </label>
+      <div id="toolbar" role="toolbar" aria-label="Demo actions">
+        <button type="button" data-testid="greet">Greet</button>
+        <button type="button" data-testid="get-version">App version</button>
+        <button type="button" data-testid="explode">Trigger error</button>
+        <button type="button" data-testid="toggle-theme">Toggle theme</button>
+      </div>
+      <p data-testid="greeting" role="status"></p>
+      <p data-testid="version" role="status"></p>
+      <p data-testid="error" role="alert"></p>
+    </main>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
