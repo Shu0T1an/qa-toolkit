@@ -1,0 +1,163 @@
+name: Windows Smoke
+
+# Reusable Windows smoke workflow.
+#
+# Contract for the smoke script:
+#   * QA_APP_EXE_PATH     absolute path to the built application executable
+#   * QA_SMOKE_ARTIFACTS  folder for transcripts/screenshots/JSON results
+#   * it may accept -ExePath and -OutputDirectory; the workflow passes them only
+#     when the script declares those parameters.
+#
+# Caller example:
+#   jobs:
+#     smoke:
+#       uses: Shu0T1an/qa-toolkit/.github/workflows/smoke-windows.yml@v1
+#       with:
+#         app-build-command: npm run tauri build -- --debug
+#         app-exe-path: src-tauri/target/debug/clipaste.exe
+#         smoke-script: tests/smoke/hotkey-smoke.ps1
+
+on:
+  workflow_call:
+    inputs:
+      app-build-command:
+        description: Optional command that builds the application before the smoke run.
+        required: false
+        type: string
+        default: ''
+      app-exe-path:
+        description: Path to the built executable, absolute or relative to the repository root.
+        required: true
+        type: string
+      smoke-script:
+        description: Path to the PowerShell smoke script, relative to the repository root.
+        required: true
+        type: string
+      node-version:
+        description: Optional Node.js version used for the build step (empty = skip setup-node).
+        required: false
+        type: string
+        default: ''
+      install-command:
+        description: Optional dependency install command run before the build step (empty = skip).
+        required: false
+        type: string
+        default: npm ci
+      artifact-name:
+        description: Name of the uploaded results artifact.
+        required: false
+        type: string
+        default: windows-smoke-results
+      artifact-retention-days:
+        description: Retention for the uploaded artifact.
+        required: false
+        type: number
+        default: 7
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-windows:
+    name: Windows smoke
+    runs-on: windows-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        if: inputs.node-version != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: Install dependencies
+        if: inputs.install-command != ''
+        shell: pwsh
+        run: ${{ inputs.install-command }}
+
+      - name: Build application
+        if: inputs.app-build-command != ''
+        shell: pwsh
+        run: ${{ inputs.app-build-command }}
+
+      - name: Run smoke script (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = $env:QA_APP_EXE_PATH
+          if ($exe -and -not [System.IO.Path]::IsPathRooted($exe)) {
+            $exe = Join-Path $env:GITHUB_WORKSPACE $exe
+          }
+          if (-not $exe -or -not (Test-Path -LiteralPath $exe)) {
+            throw "app-exe-path was not found: '$exe'"
+          }
+          $script = Join-Path $env:GITHUB_WORKSPACE $env:QA_SMOKE_SCRIPT
+          if (-not (Test-Path -LiteralPath $script)) {
+            throw "smoke-script was not found: '$script'"
+          }
+          $artifacts = Join-Path (Join-Path $env:GITHUB_WORKSPACE 'smoke-results') 'powershell-5.1'
+          New-Item -ItemType Directory -Path $artifacts -Force | Out-Null
+          $env:QA_SMOKE_ARTIFACTS = $artifacts
+          $env:QA_APP_EXE_PATH = $exe
+          $env:CI = 'true'
+
+          $parameters = @{}
+          $command = Get-Command -Name $script -ErrorAction Stop
+          if ($command.Parameters.ContainsKey('ExePath')) { $parameters['ExePath'] = $exe }
+          if ($command.Parameters.ContainsKey('OutputDirectory')) { $parameters['OutputDirectory'] = $artifacts }
+
+          & $script @parameters
+          if ($LASTEXITCODE -ne 0) {
+            throw "smoke script failed with exit code $LASTEXITCODE"
+          }
+        env:
+          QA_APP_EXE_PATH: ${{ inputs.app-exe-path }}
+          QA_SMOKE_SCRIPT: ${{ inputs.smoke-script }}
+
+      - name: Run smoke script (PowerShell 7)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = $env:QA_APP_EXE_PATH
+          if ($exe -and -not [System.IO.Path]::IsPathRooted($exe)) {
+            $exe = Join-Path $env:GITHUB_WORKSPACE $exe
+          }
+          if (-not $exe -or -not (Test-Path -LiteralPath $exe)) {
+            throw "app-exe-path was not found: '$exe'"
+          }
+          $script = Join-Path $env:GITHUB_WORKSPACE $env:QA_SMOKE_SCRIPT
+          if (-not (Test-Path -LiteralPath $script)) {
+            throw "smoke-script was not found: '$script'"
+          }
+          $artifacts = Join-Path (Join-Path $env:GITHUB_WORKSPACE 'smoke-results') 'pwsh-7'
+          New-Item -ItemType Directory -Path $artifacts -Force | Out-Null
+          $env:QA_SMOKE_ARTIFACTS = $artifacts
+          $env:QA_APP_EXE_PATH = $exe
+          $env:CI = 'true'
+
+          $parameters = @{}
+          $command = Get-Command -Name $script -ErrorAction Stop
+          if ($command.Parameters.ContainsKey('ExePath')) { $parameters['ExePath'] = $exe }
+          if ($command.Parameters.ContainsKey('OutputDirectory')) { $parameters['OutputDirectory'] = $artifacts }
+
+          & $script @parameters
+          if ($LASTEXITCODE -ne 0) {
+            throw "smoke script failed with exit code $LASTEXITCODE"
+          }
+        env:
+          QA_APP_EXE_PATH: ${{ inputs.app-exe-path }}
+          QA_SMOKE_SCRIPT: ${{ inputs.smoke-script }}
+
+      - name: Upload smoke results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: |
+            smoke-results
+            test-results
+          if-no-files-found: ignore
+          retention-days: ${{ inputs.artifact-retention-days }}

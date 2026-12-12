@@ -1,0 +1,61 @@
+name: CI
+
+# qa-toolkit's own CI: the toolkit self-tests plus both reusable workflows,
+# called locally so their inputs stay exercised on every change.
+
+on:
+  push:
+    branches: [main, toolkit-v1]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: Toolkit self-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Verify committed dist/ is up to date
+        run: |
+          npm run build
+          git diff --exit-code -- dist
+
+      - name: List tests (no browser needed)
+        run: npx playwright test --list
+
+      - name: Run toolkit self-tests
+        run: npx playwright test
+
+  e2e-demo:
+    name: Demo e2e (reusable workflow)
+    uses: ./.github/workflows/e2e-web.yml
+    with:
+      node-version: '20'
+      install-command: 'npm ci'
+      test-command: 'npx playwright test --config examples/demo-web/playwright.config.ts'
+
+  smoke-windows:
+    name: Windows smoke (reusable workflow)
+    uses: ./.github/workflows/smoke-windows.yml
+    with:
+      install-command: ''
+      app-exe-path: 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
+      smoke-script: 'smoke/windows/example-smoke.ps1'
